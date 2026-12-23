@@ -34,16 +34,15 @@ app.use(cors({
   allowedHeaders: ['Content-Type'],
 }));
 
-// Stricter rate limit for auth endpoints — only counts failed requests, skips OPTIONS
+// Stricter rate limit for login/register — counts every attempt, successful or not
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'production' ? 10 : 50,
   message: 'Too many auth attempts, please try again later.',
-  skipSuccessfulRequests: true, // TODO: re-evalueate this
   skip: (req) => req.method === 'OPTIONS',
 });
 
-// Global rate limit for all other routes
+// Global rate limit for all routes
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
@@ -62,7 +61,9 @@ app.get('/health', (req: Request, res: Response) => {
   });
 });
 
-app.use('/api/auth', authLimiter, authRoutes);
+// /me runs on every page load, so only login/register get the strict limit
+app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+app.use('/api/auth', globalLimiter, authRoutes);
 app.use('/api/context', globalLimiter, contextRoutes);
 app.use('/api/schedules', globalLimiter, scheduleRoutes);
 app.use('/api/export', globalLimiter, exportRoutes);

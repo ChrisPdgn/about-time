@@ -12,12 +12,20 @@ class ApiClient {
       withCredentials: true, // send httpOnly cookies on every request
     });
 
+    /* This file creates one axios instance (this.client) that every API call in the app goes through.
+    An interceptor is a hook you register on that instance that runs automatically for every request or every response, before your calling code sees it.
+    Think of it as Express middleware, but on the client and for outgoing calls */
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {
-        if (error.response?.status === 401 && typeof window !== 'undefined') {
+        // A 401 from an auth endpoint is an expected answer (not logged in / wrong password), not an
+        // expired session. Redirecting on /me would reload /login forever, since every page load calls it.
+        const isAuthRequest = error.config?.url?.startsWith('/api/auth/');
+        if (error.response?.status === 401 && !isAuthRequest && typeof window !== 'undefined') {
           window.location.href = '/login';
         }
+        /* The interceptor handles the redirect but still re-throws,
+        so try/catch in pages (e.g. register/page.tsx) still runs and can show an error message */
         return Promise.reject(error);
       }
     );
